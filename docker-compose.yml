@@ -1,0 +1,35 @@
+name: jaya-jaya-maju-hr
+
+services:
+  restore:
+    image: metabase/metabase:v0.65.9.4
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -s /metabase.db/metabase.db/metabase.db.mv.db ]; then
+          test -s /seed/metabase.db.mv.db
+          mkdir -p /metabase.db/metabase.db
+          cp /seed/metabase.db.mv.db /metabase.db/metabase.db/seed.tmp
+          mv /metabase.db/metabase.db/seed.tmp /metabase.db/metabase.db/metabase.db.mv.db
+        fi
+    volumes:
+      - ./metabase.db.mv.db:/seed/metabase.db.mv.db:ro
+      - metabase_db:/metabase.db
+
+  metabase:
+    image: metabase/metabase:v0.65.9.4
+    depends_on:
+      restore:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
+    volumes:
+      - ./data:/data:ro
+      - metabase_db:/metabase.db
+    environment:
+      MB_DB_FILE: /metabase.db/metabase.db
+      JAVA_OPTS: "-Xmx768m -XX:ActiveProcessorCount=2"
+    stop_grace_period: 45s
+
+volumes:
+  metabase_db:
